@@ -19,7 +19,9 @@ pub fn column_entries(wb: &Workbook, sheet: usize, at: CellRef) -> ListSource {
     let mut read = |row: u32| -> bool {
         match sh.value(CellRef::new(row, at.col)) {
             Value::Empty => return false,
-            Value::Text(t) if seen.insert(t.to_lowercase()) && !t.trim().is_empty() && !crate::display::text_needs_quote_prefix(&t, wb.date_system) => {
+            Value::Text(t)
+                if seen.insert(t.to_lowercase()) && !t.trim().is_empty() && !crate::display::text_needs_quote_prefix(&t, wb.date_system) =>
+            {
                 out.items.push(t.to_string());
             }
             _ => {}
