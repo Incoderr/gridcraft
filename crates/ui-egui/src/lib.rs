@@ -126,6 +126,8 @@ pub struct UiState {
     /// Enable AutoComplete for cell values (File ▸ Options ▸ Editing): typed text is completed
     /// from the one matching entry in the same column.
     pub autocomplete: bool,
+    /// List the column's entries containing the typed text under the cell (File ▸ Options ▸ Editing).
+    pub autocomplete_list: bool,
     /// Tint the active cell's whole row (File ▸ Options ▸ General), on every sheet and workbook, so
     /// the eye keeps its place across a wide table. A preference: nothing goes into the file.
     pub highlight_active_row: bool,
@@ -180,6 +182,7 @@ impl Default for UiState {
             status_bar: true,
             animations: true,
             autocomplete: true,
+            autocomplete_list: true,
             highlight_active_row: false,
             autosave: false,
             recent: vec![],

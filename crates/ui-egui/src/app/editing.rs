@@ -83,8 +83,13 @@ impl SheetApp {
             // Read within a budget: a list from a huge range must not stall the edit it opens.
             let budget = gridcraft_engine::cmd::data::LIST_SOURCE_BUDGET;
             ed.set_list_source(gridcraft_engine::cmd::data::list_search_source(&d.wb, d.wb.active_sheet(), at, dv, budget), replace);
-        } else if replace && self.ui.autocomplete && !ed.is_formula() {
-            ed.completion = editor::column_completion(sh, at, &ed.text);
+        } else {
+            if replace && self.ui.autocomplete && !ed.is_formula() {
+                ed.completion = editor::column_completion(sh, at, &ed.text);
+            }
+            if self.ui.autocomplete_list {
+                ed.set_column_entries(gridcraft_engine::cmd::data::column_entries(&d.wb, d.wb.active_sheet(), at), replace);
+            }
         }
         // Typing over an open dropdown list hands over to the searched list the edit shows; the
         // entries it read (and the workbook version they pin) go with it.

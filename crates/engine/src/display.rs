@@ -47,7 +47,7 @@ pub fn format(v: &Value, code: &str, wb: &Workbook) -> Formatted {
 /// as a number, boolean, error, date or formula, or lose a leading apostrophe). Such text is shown
 /// for editing with a leading `'`, as Excel does for text carrying a quote prefix, so that
 /// committing the editor unchanged keeps the cell as text.
-fn text_needs_quote_prefix(t: &str, sys: gridcraft_core::date::DateSystem) -> bool {
+pub(crate) fn text_needs_quote_prefix(t: &str, sys: gridcraft_core::date::DateSystem) -> bool {
     if t.is_empty() {
         return false;
     }

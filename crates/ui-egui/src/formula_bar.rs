@@ -601,7 +601,7 @@ pub fn editor_widget(app: &mut SheetApp, ui: &mut egui::Ui, id: egui::Id, font: 
         ed.update_list();
         // Python code is never completed from the column's text values.
         if app.ui.autocomplete
-            && ed.list.is_none()
+            && ed.list.as_ref().is_none_or(|l| l.column)
             && !ed.is_formula()
             && !ed.python
             && !entry_shrank(chars_before, &ed.text)
@@ -736,6 +736,8 @@ fn editor_confirm_keys(ui: &mut egui::Ui, ed: &mut crate::editor::EditState) -> 
         false
     } else if ed.list_open() {
         ed.close_list();
+        // The column's list and the proposal from the same column go together.
+        ed.completion = None;
         false
     } else if !ed.autocomplete.is_empty() {
         ed.autocomplete.clear();
@@ -773,7 +775,7 @@ fn editor_arrow_keys(
     );
     let (shift, jump) = arrow.map_or((false, false), |(_, m)| (m.shift, m.command));
     if (up || down) && !shift && ed.list_open() {
-        // The searched validation list takes Up/Down, even in Enter mode.
+        // The searched list takes Up/Down, even in Enter mode.
         ui.input_mut(|i| {
             i.consume_key(egui::Modifiers::NONE, Key::ArrowUp);
             i.consume_key(egui::Modifiers::NONE, Key::ArrowDown);

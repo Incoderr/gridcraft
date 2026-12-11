@@ -131,8 +131,9 @@ fn list_row(ui: &mut egui::Ui, width: f32, row_h: f32, button: egui::Button<'_>)
     row.add(button.min_size(slot.size()))
 }
 
-/// The searched list of a list validation under the cell being typed into (from the cell or the
-/// formula bar): the matches of the typed text, the highlighted one is what Enter commits.
+/// The searched list (of a list validation, or of the column's entries) under the cell being typed
+/// into, from the cell or the formula bar: the matches of the typed text, the highlighted one is
+/// what Enter commits.
 pub(super) fn list_search(app: &mut SheetApp, ui: &mut egui::Ui, geo: &Geo, sh: &Sheet) {
     let view = app.view_key();
     let Some(ed) = app.editor.as_mut() else { return };
@@ -199,7 +200,13 @@ pub(super) fn list_search(app: &mut SheetApp, ui: &mut egui::Ui, geo: &Geo, sh: 
             let out = area.show_rows(ui, row_h, list.matches.len(), |ui, rows| {
                 for row in rows {
                     let Some(text) = list.matches.get(row).and_then(|&i| list.items.get(i)) else { continue };
-                    if list_row(ui, width, row_h, egui::Button::selectable(row == list.index, text.as_str())).clicked() {
+                    let highlighted = list.highlight() == Some(row);
+                    let shown = list_row(ui, width, row_h, egui::Button::selectable(highlighted, text.as_str()));
+                    if highlighted && list.column {
+                        // The keyboard stays in the cell, so a screen reader hears the entry picked here.
+                        ui.ctx().accesskit_node_builder(shown.id, |node| node.set_live(egui::accesskit::Live::Polite));
+                    }
+                    if shown.clicked() {
                         pick = Some(row);
                     }
                 }
@@ -216,6 +223,7 @@ pub(super) fn list_search(app: &mut SheetApp, ui: &mut egui::Ui, geo: &Geo, sh: 
     }
     if let Some(row) = pick {
         list.index = row;
+        list.picked = true;
         ed.list_accept = true;
         app.commit_edit(0, 0, false, false);
     }

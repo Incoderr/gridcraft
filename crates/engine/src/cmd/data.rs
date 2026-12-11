@@ -17,12 +17,15 @@ use super::{
 use crate::outline;
 use crate::selection::current_region;
 
+mod column_entries;
 mod filter;
 mod grouping;
 mod sort;
 mod tools;
 mod validation;
 
+use column_entries::column_entries_cmd;
+pub use column_entries::{column_entries, search_column_entries};
 pub use filter::{
     FilterChoice, filter_by_cell_params, filter_choices, filter_choices_params, filter_choices_selection, filter_selection, filter_values,
 };
@@ -112,6 +115,15 @@ pub fn specs() -> Vec<CommandSpec> {
             "{cell?, search?} → {items: [..], truncated} (the cell's list validation entries; `search` keeps those with a word starting with it, ignoring case and the accents of Latin letters; at most 10,000 entries, read from at most 200,000 cells of the source; `truncated`: more may exist)",
             has_doc,
             validation_list_cmd
+        ),
+        cmd!(
+            query "data.columnEntries",
+            "Column Entries",
+            [],
+            None,
+            "{cell?, search?} → {items: [..], truncated} (the distinct text entries in the filled cells directly above and below the cell; `search` keeps those containing it, ignoring case and the accents of Latin letters, entries starting with it first; reads at most 5,000 rows each way, `truncated`: more may exist)",
+            has_doc,
+            column_entries_cmd
         ),
         cmd!(noundo "data.circleInvalid", "Circle Invalid Data", ["Data", "Data Tools", "Data Validation"], None, "{} → {invalid: [cell], truncated: bool (true when the 100,000-cell scan allowance ended before every range was checked)}", has_doc, circle_invalid),
         CommandSpec {

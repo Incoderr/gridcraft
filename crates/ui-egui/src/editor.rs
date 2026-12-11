@@ -61,7 +61,8 @@ pub struct EditState {
     /// The cell's text when an F2-style edit began. Committing it unchanged leaves the cell alone
     /// (no undo step, the workbook stays clean). `None` for an edit started by typing.
     pub original: Option<String>,
-    /// The searchable list of a cell with an in-cell list validation dropdown.
+    /// The searchable list under the cell: its in-cell list validation's entries, or else the
+    /// entries already in its column.
     pub list: Option<ListSearch>,
     /// The user accepted the list's highlighted entry (Enter, Tab or a click on it). Any other
     /// commit (clicking elsewhere, a ribbon command, saving) keeps the typed text.
@@ -71,7 +72,8 @@ pub struct EditState {
     pub python: bool,
 }
 
-/// Entries of a list validation, searched as the user types (Excel's searchable dropdown).
+/// Entries of a list validation (Excel's searchable dropdown) or of the cell's column, searched as
+/// the user types.
 #[derive(Clone, Debug, Default)]
 pub struct ListSearch {
     pub items: Vec<String>,
@@ -92,11 +94,21 @@ pub struct ListSearch {
     /// Width of the longest of the first matches as the popup measured it, so it is laid out once
     /// per search rather than every frame. `None` until measured, and again when the matches change.
     pub text_width: Option<f32>,
+    /// The entries are the column's: suggestions beside free text. None is highlighted until Up or
+    /// Down picks one, so Enter keeps what was typed.
+    pub column: bool,
+    /// Up, Down or a click picked one of the column's entries.
+    pub picked: bool,
 }
 
 impl ListSearch {
     /// Rows the popup shows at once.
     pub const VISIBLE: usize = 8;
+
+    /// The highlighted row of `matches`, if any.
+    pub fn highlight(&self) -> Option<usize> {
+        (!self.column || self.picked).then_some(self.index)
+    }
 
     /// Scrolls `top` just enough to show the highlighted row.
     fn keep_visible(&mut self) {
@@ -171,6 +183,17 @@ impl EditState {
         }
     }
 
+    /// Gives this edit the entries already in its column, to pick from while typing.
+    pub fn set_column_entries(&mut self, source: gridcraft_engine::cmd::data::ListSource, search_now: bool) {
+        self.set_list_source(source, false);
+        if let Some(l) = self.list.as_mut() {
+            l.column = true;
+        }
+        if search_now {
+            self.update_list();
+        }
+    }
+
     /// Refilters the list against the typed text (call when the text changes).
     pub fn update_list(&mut self) {
         let typed = if self.is_formula() || self.text.trim().is_empty() { None } else { Some(self.text.as_str()) };
@@ -181,7 +204,12 @@ impl EditState {
         list.top = 0;
         list.reveal = true;
         list.closed = false;
+        list.picked = false;
         let Some(typed) = typed else { return };
+        if list.column {
+            list.matches = gridcraft_engine::cmd::data::search_column_entries(&list.folded, typed);
+            return;
+        }
         let term = gridcraft_engine::cmd::data::search_term(typed);
         let cap = gridcraft_engine::cmd::data::LIST_MATCH_CAP;
         // Text naming an entry exactly highlights that entry rather than the first match. The
@@ -215,17 +243,25 @@ impl EditState {
     /// The highlighted entry of the open list: what Enter or Tab commits (see `list_accept`).
     pub fn list_choice(&self) -> Option<&str> {
         let l = self.list.as_ref().filter(|_| self.list_open())?;
-        l.matches.get(l.index).and_then(|&i| l.items.get(i)).map(String::as_str)
+        l.matches.get(l.highlight()?).and_then(|&i| l.items.get(i)).map(String::as_str)
     }
 
-    /// Moves the highlight down (or up), wrapping around.
+    /// Moves the highlight down (or up), wrapping around. The first step into the column's entries
+    /// takes the first (or last) one, in place of the AutoComplete proposal.
     pub fn list_step(&mut self, down: bool) {
         if let Some(l) = self.list.as_mut()
             && !l.matches.is_empty()
         {
             let n = l.matches.len();
-            l.index = if down { (l.index + 1) % n } else { (l.index + n - 1) % n };
+            l.index = match (l.highlight(), down) {
+                (Some(i), true) => (i + 1) % n,
+                (Some(i), false) => (i + n - 1) % n,
+                (None, true) => 0,
+                (None, false) => n - 1,
+            };
+            l.picked = true;
             l.keep_visible();
+            self.completion = None;
         }
     }
 

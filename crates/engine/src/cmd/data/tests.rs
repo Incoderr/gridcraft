@@ -780,3 +780,19 @@ fn list_search_source_matches_list_items_within_budget() {
     // The spilled SEQUENCE is read cell by cell like stored values.
     assert_eq!(list_search_source(&wb, 0, CellRef::new(0, 2), &rules[1], 100).items, ["1", "2", "3", "4"]);
 }
+
+#[test]
+fn column_entries_finds_text_anywhere_in_the_neighbouring_cells() {
+    let mut s = Session::new();
+    s.new_workbook();
+    s.execute(
+        "range.setValues",
+        json!({"range": "A1", "values": [["Far apple"], [null], ["Pineapple"], ["Apple"], ["APPLE"], [7], ["'=apple"], [null], ["Green apple"], ["Pear"]]}),
+    )
+    .unwrap();
+    let mut find = |search: &str| s.execute("data.columnEntries", json!({"cell": "A8", "search": search})).unwrap()["items"].clone();
+    // A1 is past an empty cell, APPLE and Apple are one entry, and "=apple" would be entered as a formula.
+    assert_eq!(find("app"), json!(["APPLE", "Pineapple", "Green apple"]), "entries starting with the text come first");
+    assert_eq!(find("apple"), json!(["Pineapple", "Green apple"]), "what is already typed is not offered");
+    assert_eq!(find("7"), json!([]));
+}

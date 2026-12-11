@@ -25,6 +25,10 @@ pub(super) fn options(app: &mut SheetApp, ui: &mut Ui) {
     if ui.checkbox(&mut autocomplete, lang.tr("Enable AutoComplete for cell values")).changed() {
         app.run_or_alert("options.autoComplete", json!({"on": autocomplete}));
     }
+    let mut entry_list = app.ui.autocomplete_list;
+    if ui.checkbox(&mut entry_list, lang.tr("Show a list of matching column entries while typing")).changed() {
+        app.run_or_alert("options.autoCompleteList", json!({"on": entry_list}));
+    }
     ui.add_space(18.0);
     section(ui, lang, "Options|Save");
     let mut autosave = app.ui.autosave;
