@@ -1,0 +1,46 @@
+name: Portable Windows build
+
+# Fork-only helper: builds the Windows x64 portable zip (no MSI, unsigned) for this branch.
+on:
+  push:
+    branches: [portable-build]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  portable:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: storytold/craft-fonts
+          ref: 37827adc41fd165f9a9234ac40f94dbad353aa69
+          path: craft-fonts
+      - name: Build
+        shell: pwsh
+        run: |
+          $env:CRAFT_FONTS_DIR = "$PWD\craft-fonts"
+          $env:CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS = '-C target-feature=+crt-static'
+          $env:GRIDCRAFT_REQUIRE_WINRES = '1'
+          $env:GRIDCRAFT_BUILD_SHA = git rev-parse HEAD
+          $env:GRIDCRAFT_BUILD_DATE = (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd')
+          rustup target add x86_64-pc-windows-msvc
+          cargo build --release --locked -p gridcraft -p gridcraft-cli --target x86_64-pc-windows-msvc
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Assemble portable folder
+        shell: pwsh
+        run: |
+          $out = 'gridcraft-windows-x64-portable'
+          New-Item -ItemType Directory -Force $out | Out-Null
+          Copy-Item target\x86_64-pc-windows-msvc\release\gridcraft.exe, target\x86_64-pc-windows-msvc\release\gridcraft-cli.exe $out
+          foreach ($f in 'README.md','LICENSE','LICENSE-MIT','LICENSE-APACHE','NOTICE','ATTRIBUTION.md') { if (Test-Path $f) { Copy-Item $f $out } }
+          foreach ($ofl in Get-ChildItem craft-fonts\fonts\*\OFL.txt) { Copy-Item $ofl.FullName (Join-Path $out "OFL-$($ofl.Directory.Name).txt") }
+          & "$out\gridcraft-cli.exe" eval '=SUM(1,2,3)'
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gridcraft-windows-x64-portable
+          path: gridcraft-windows-x64-portable
